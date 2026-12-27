@@ -1,0 +1,4 @@
+// Finds the depth of the eyes on a converted model. Usage: node tools/eyes.mjs name x1 y1 x2 y2
+import * as THREE from 'three'; const [, , n, ...a] = process.argv, d = (await import(`../game/js/${n}_data.js`)).default, buf = s => { const b = Buffer.from(s, 'base64'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf(d.pos)), 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf(d.idx)), 1)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: 2 }));
+console.log(JSON.stringify([0, 2].map(i => { const h = new THREE.Raycaster(new THREE.Vector3(+a[i], +a[i + 1], 3), new THREE.Vector3(0, 0, -1)).intersectObject(m)[0]; return [+a[i], +a[i + 1], +(h.point.z - .003).toFixed(3)]; })));

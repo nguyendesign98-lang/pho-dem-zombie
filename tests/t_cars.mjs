@@ -1,0 +1,5 @@
+export default async ({ p, T, shot }) => { await p.evaluate(() => { for (const z of game.s.zs) { z.root.visible = false; if (z.alive) z.die(0, 1); z.dead = 20; } game.tick(.01); game.guns.forEach(g => { g.g.visible = false; }); });
+  for (const [n, x, z, tx, tz, pi] of [['c1', 6, -3.5, 11, -8, -.15], ['c2', -11.5, 15.8, -13.1, 20.1, -.2], ['c3', -4.2, 7.6, -5.4, 11, -.42], ['c4', -5.5, 1.5, -9, 5, -.2]]) { await p.evaluate(([x, z, tx, tz, pi]) => { game.P.pos.set(x, 0, z); game.P.yaw = Math.atan2(x - tx, z - tz); game.P.pitch = pi; game.hp = 100; }, [x, z, tx, tz, pi]); await T(8, .05); await shot(n); }
+  // zombies must reach the player from all spawn points, with every obstacle in place; two solids must not overlap
+  console.log(JSON.stringify(await p.evaluate(() => { const s = game.world.solids, o = []; for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) { const a = s[i], b = s[j]; if (a.h > 7 || b.h > 7) continue; if (a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1) o.push([a, b].map(q => [((q.x0 + q.x1) / 2).toFixed(1), ((q.z0 + q.z1) / 2).toFixed(1)].join())); } return { n: s.length, overlaps: o }; })));
+};

@@ -1,0 +1,13 @@
+{
+  "name": "pho-dem-zombie",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Game bắn zombie 3D chạy trên trình duyệt",
+  "scripts": {
+    "start": "npx --yes serve game",
+    "test": "node tests/test.mjs out ./t_play.mjs"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

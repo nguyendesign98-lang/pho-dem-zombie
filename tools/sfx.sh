@@ -1,0 +1,3 @@
+# Usage: tools/sfx.sh out.mp3 seconds influence loop(true/false) "prompt"   (the key is added by the network proxy)
+code=$(jq -n --arg t "$5" --argjson d "$2" --argjson i "$3" --argjson l "$4" '{text:$t,duration_seconds:$d,prompt_influence:$i,loop:$l,model_id:"eleven_text_to_sound_v2"}' | curl -sS -m 60 -X POST 'https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128' -H 'content-type: application/json' --data-binary @- -o "$1" -D "$1.h" -w '%{http_code}')
+echo "$1 $code $(stat -c %s "$1") $(grep -i 'character-cost' "$1.h" | tr -d '\r')"; [ "$code" = 200 ] || head -c 400 "$1"; rm -f "$1.h"
