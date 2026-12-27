@@ -4,6 +4,8 @@ Game bắn súng góc nhìn thứ nhất, chạy trên trình duyệt máy tính
 
 ![Trùm cuối](docs/trum_cuoi.png)
 
+**Chơi ngay:** https://nguyendesign98-lang.github.io/pho-dem-zombie/ (cần máy tính có chuột và bàn phím)
+
 ## Chơi thử trên máy
 
 Cần có [Node.js](https://nodejs.org) và mạng (game tải thư viện three.js từ internet). Bấm đúp `index.html` sẽ không chạy.
@@ -52,3 +54,5 @@ python3 tools/sfx_pack.py                       # đóng gói âm thanh vào gam
 ```
 
 `sfx_make.py` không chứa khóa API: nó cần chạy ở nơi đã cấu hình khóa ElevenLabs. Không lưu khóa vào kho này.
+
+`bash tools/deploy.sh` đưa bản mới trong `game/` lên trang chơi công khai (nhánh `gh-pages`).
