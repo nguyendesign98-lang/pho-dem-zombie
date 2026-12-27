@@ -1,6 +1,6 @@
 # Phố đêm zombie
 
-Game bắn súng góc nhìn thứ nhất, chạy trên trình duyệt máy tính. Bạn trụ ở một ngã tư phố đêm mưa, chống lại từng đợt zombie. Cứ năm đợt có trùm.
+Game bắn súng góc nhìn thứ nhất, chạy trên trình duyệt máy tính. Bạn trụ ở một ngã tư phố đêm mưa, chống lại từng đợt zombie. Cứ năm đợt có trùm. Sau mỗi đợt, trận đấu dừng lại để bạn chọn một trong ba nâng cấp.
 
 ![Trùm cuối](docs/trum_cuoi.png)
 
@@ -21,7 +21,7 @@ Rồi mở địa chỉ hiện ra trong trình duyệt.
 | W A S D | Di chuyển, giữ Shift để chạy, Space để nhảy |
 | Chuột | Trái để bắn, giữ phải để ngắm |
 | R | Thay đạn |
-| 1 2 3 | Đổi súng |
+| 1 2 3 | Đổi súng, chọn thẻ nâng cấp |
 | F | Đèn pin |
 | Esc hoặc P | Tạm dừng |
 
@@ -38,6 +38,7 @@ Rồi mở địa chỉ hiện ra trong trình duyệt.
 ## Mã nguồn chính (`game/js/`)
 
 - `main.js`: người chơi, bắn súng, các đợt, độ khó, vòng lặp game
+- `upgrades.js`: danh sách nâng cấp giữa các đợt
 - `zombie.js`, `boss.js`: zombie và trùm
 - `world.js`, `houses.js`: khu phố
 - `guns.js`, `fx.js`, `audio.js`: súng, hiệu ứng, âm thanh

@@ -3,7 +3,7 @@ export default async ({ p, T, shot }) => {
   const j = async (l, f, a) => console.log(l, JSON.stringify(await p.evaluate(f, a)));
   await j('setup', () => { window.__noRender = true; window.only = () => { for (const z of game.s.zs) { if (z.alive && z.type !== 'boss') { z.die(0, 1); z.dead = 20; } } };
     window.fresh = (px, pz, bx, bz) => { for (const z of game.s.zs) { z.alive && z.die(0, 1); z.dead = 20; } game.boss.clear(); game.tick(.01); game.hp = 100; game.P.vel.set(0, 0, 0); game.P.pos.set(px, 0, pz); game.spawn('boss'); const q = game.s.zs.at(-1); q.pos.set(bx, 0, bz); q.seen = true; q.next = 9; q.root.rotation.y = Math.atan2(px - bx, pz - bz); game.toSpawn = []; return q; };
-    window.run = (sec, f) => { for (let i = 0; i < sec * 30; i++) { game.tick(1 / 30); f?.(i); } }; return 'ok'; });
+    window.run = (sec, f) => { for (let i = 0; i < sec * 30; i++) { if (game.s.state === 'pick') game.choose(Math.floor(Math.random() * 3), true); game.tick(1 / 30); f?.(i); } }; return 'ok'; });
   const P = process.env.PART;
   if (P === '1') {
   await j('swipe', () => { const q = fresh(0, 9, 0, 7); let first; run(3, i => { if (game.P.hp < 100) first ??= i / 30; }); return [game.P.hp, first, q.act]; });
