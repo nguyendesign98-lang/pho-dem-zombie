@@ -6,7 +6,7 @@ const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-un
 p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|fonts\.g|ERR_/.test(m.text()) && console.log('LOG', m.text().slice(0, 500))); p.on('pageerror', e => console.log('ERR', e.stack.slice(0, 600)));
 await p.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(D + '/node_modules/three/' + r.request().url().split('three@0.170.0/')[1]) }));
 if (process.env.BLOCK) await p.route(new RegExp(process.env.BLOCK), r => r.abort());
-await p.route('https://fonts.*/**', r => r.abort()); await p.addInitScript(() => { window.__manual = true; });
+await p.route('https://fonts.*/**', r => r.abort()); await p.addInitScript(() => { window.__manual = true; }); if (process.env.MAP) await p.addInitScript(m => localStorage.setItem('phodem.map', JSON.stringify(m)), process.env.MAP);
 await p.goto(url); await p.waitForFunction(() => window.game, null, { timeout: 60000 }); console.log('load ms', await p.evaluate(() => performance.now() | 0)); const shot = n => p.screenshot({ path: `${S}/${n}.png` });
 const T = async (n, dt = .033) => { for (let i = 0; i < n; i += 1) await p.evaluate(d => game.tick(d), dt); };
 await T(3); await shot('1menu'); await p.click('#go'); await p.evaluate(() => { game.R.__r = 1; });

@@ -79,7 +79,8 @@ export const sfx = {
   boom(g = 1, at = 0) { duck(.2, .6); play('boom', 1.9 * g, { at, rev: .9 }) || synth.boom(g); }, slam(g = 1, at = 0) { duck(.4, .4); play('slam', 1.5 * g, { at, rev: .7 }) || synth.boom(g * .9); }, stomp(g, at) { play('stomp', .75 * g, { at, rev: .3 }) || synth.stomp(g, side(at)); },
   thunder() { play('thunder', rnd(.45, .7), { delay: rnd(.4, 1.3), rev: .2, vary: .1 }) || synth.thunder(); },
   pickup(kind) { play(kind === 'med' ? 'med' : 'ammo', .6, { rev: .05 }) || synth.pickup(); }, wave() { play('wave', .36, { vary: 0 }) || synth.wave(); }, clear() { play('clear', .34, { vary: 0 }); }, over() { this.stopReload(); play('over', .6, { vary: 0 }) || synth.over(); },
-  drum() { synth.drum(); }, roar(g, at) { play('boss_roar', .85 * g, { at, rev: .8 }) || synth.roar(g, side(at)); },
+  drum() { synth.drum(); }, horn() { for (const [f, g] of [[87, .16], [110, .1], [174, .04]]) tone('triangle', f, f * .985, 4.5, g, { rev: 1, pan: .2 }); }, // a ship, far away
+  roar(g, at) { play('boss_roar', .85 * g, { at, rev: .8 }) || synth.roar(g, side(at)); },
   // what: idle, atk or die
   voice(what, type, g, at) {
     g *= type === 'boss' ? .75 : .62; const N = { walker: ['walker', 'walker_atk'], runner: ['runner', 'runner'], brute: ['brute', 'brute'], boss: ['brute', 'boss_atk'] }[type], big = type === 'boss' ? .8 : type === 'brute' ? .92 : type === 'runner' ? 1.08 : 1;

@@ -5,7 +5,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { rnd, pick, clamp, damp, canvasTex } from './util.js';
-import { buildWorld, loadProps, PLAZA, STREET, LIMIT } from './world.js';
+import { buildWorld, loadProps } from './world.js';
+import { buildPort } from './port.js';
 import { Zombie, prepareZombies, warm } from './zombie.js';
 import { Boss } from './boss.js';
 import { buildGuns } from './guns.js';
@@ -22,10 +23,16 @@ try { await Promise.race([document.fonts.load('800 40px "Be Vietnam Pro"', 'PH�
 const R = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'high-performance' });
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.7; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), FOG = 0x16262b; scene.background = new THREE.Color(FOG); scene.fog = new THREE.FogExp2(FOG, .034);
+const MAPS = { pho: { build: buildWorld, best: 'best', info: 'Ngã tư đã thất thủ. Zombie kéo ra từ cả bốn con phố.', mid: 'giữa ngã tư' }, cang: { build: buildPort, best: 'best.cang', info: 'Tàu hàng cập bến lúc nửa đêm, không còn ai sống sót. Lối giữa các dãy container rất hẹp, coi chừng bị dồn vào ngõ cụt.', mid: 'giữa bãi' } };
+let map = MAPS[store.get('map', 'pho')] ? store.get('map', 'pho') : 'pho', world; const built = {};
 const cam = new THREE.PerspectiveCamera(74, 1, .04, 140); cam.rotation.order = 'YXZ'; scene.add(cam);
 const loading = Promise.all([prepareZombies(), buildGuns()]); // everything downloads side by side
-const world = buildWorld(scene, await loadProps());
-{ const pm = new THREE.PMREMGenerator(R), f = scene.fog; scene.fog = null; scene.position.y = -2; scene.environment = pm.fromScene(scene, .015, .1, 120).texture; scene.position.y = 0; scene.fog = f; scene.environmentIntensity = .55; pm.dispose(); }
+const props = await loadProps();
+function useMap(k) { // each map is built the first time it is chosen, in a group of its own
+  if (world) scene.remove(built[map].group); map = k; if (!built[k]) { const group = new THREE.Group(); built[k] = { group, world: MAPS[k].build(group, props) }; } world = built[k].world; scene.add(built[k].group); scene.background.set(world.fog[0]); scene.fog.color.set(world.fog[0]); scene.fog.density = world.fog[1];
+  const pm = new THREE.PMREMGenerator(R), f = scene.fog; scene.fog = null; scene.position.y = -2; scene.environment?.dispose(); scene.environment = pm.fromScene(scene, .015, .1, 120).texture; scene.position.y = 0; scene.fog = f; scene.environmentIntensity = .55; pm.dispose();
+}
+useMap(map);
 const [, guns] = await loading;
 const fx = new FX(scene);
 
@@ -61,7 +68,7 @@ const LEVELS = [{ dmg: .32, hp: .7, speed: .82, count: .7, boss: .6, grace: .9, 
 let LV = LEVELS[store.get('lv', 0)] || LEVELS[0];
 // ---------- state
 const P = { pos: V(0, 0, 6), vel: V(0, 0, 0), y: 0, vy: 0, yaw: 0, pitch: 0, hp: 100, since: 9, bob: 0 };
-let state = 'menu', zs = [], items = [], wave = 0, toSpawn = [], spawnT = 0, rest = 0, score = 0, kills = 0, heads = 0, best = store.get('best', 0), sens = store.get('sens', 1);
+let state = 'menu', zs = [], items = [], wave = 0, toSpawn = [], spawnT = 0, rest = 0, score = 0, kills = 0, heads = 0, best = store.get(MAPS[map].best, 0), sens = store.get('sens', 1);
 let gi = 0, gun = guns[0], fireT = 0, reloadT = 0, swapT = 0, trigger = false, fresh = false, aiming = false, ads = 0, recoil = 0, kickP = 0, kickY = 0, shake = 0, hurt = 0, sway = [0, 0], heat = 0, stepD = 0, beatT = 0, locked = false, free = false, edge = [0, 0], torchOn = true;
 let ups = {}, M = mods(ups), cards = [], owed = false, cardT = 0; // upgrades taken, the numbers they give, the cards on the table
 const keys = {}, tmp = V(0, 0, 0), t1 = V(0, 0, 0), t2 = V(0, 0, 0), ray = new THREE.Ray(), box = new THREE.Box3();
@@ -90,12 +97,12 @@ function steer(p, o) {
 bakeGrid();
 
 // ---------- waves
-const spots = []; for (let d = 26; d <= 42; d += 4) for (const l of [-3.5, 0, 3.5]) spots.push([l, d], [l, -d], [d, l], [-d, l]);
+const seen = (x, z) => { const dx = P.pos.x - x, dz = P.pos.z - z, n = Math.ceil(Math.hypot(dx, dz)); for (let i = 1; i < n; i++) if (grid[cell(z + dz * i / n) * N + cell(x + dx * i / n)]) return false; return true; };
 function spawn(type, look) {
-  const ok = spots.filter(([x, z]) => { const d = Math.hypot(x - P.pos.x, z - P.pos.z); return d > 21 && d < 46 && !grid[cell(z) * N + cell(x)]; }), [x, z] = pick(ok.length ? ok : spots);
+  const free = world.spots.filter(([x, z]) => dist[cell(z) * N + cell(x)] > 0), far = free.filter(([x, z]) => { const d = Math.hypot(x - P.pos.x, z - P.pos.z); return d > 21 && d < 46; }), dark = world.hide ? far.filter(e => !seen(...e)) : far, [x, z] = pick([dark, far, free, world.spots].find(l => l.length)); // out of sight where there is cover
   const q = new Zombie(type, x + rnd(-1, 1), z + rnd(-1, 1), type === 'boss' ? .6 + wave * .08 : 1 + Math.max(0, wave - 1) * .07, look); q.speed *= type === 'boss' ? 1 : LV.speed; q.hp *= type === 'boss' ? LV.boss : LV.hp; q.root.rotation.y = Math.atan2(P.pos.x - x, P.pos.z - z); scene.add(q.root); zs.push(q); if (type === 'boss') boss.begin(q);
 }
-const boss = new Boss({ P, scene, fx, sfx, spawn, drop, explode, harm, say, barrels: world.barrels, pan: z => pan(z), shake: v => { shake = Math.max(shake, v); }, free: (x, z) => !grid[cell(z) * N + cell(x)] });
+const boss = new Boss({ P, scene, fx, sfx, spawn, drop, explode, harm, say, get barrels() { return world.barrels; }, pan: z => pan(z), shake: v => { shake = Math.max(shake, v); }, free: (x, z) => !grid[cell(z) * N + cell(x)] });
 function nextWave() {
   wave++; rest = 0; const led = wave % 5 === 0, n = Math.round((led ? 6 + wave : 5 + wave * 4) * LV.count); toSpawn = Array.from({ length: n }, () => wave > 1 && Math.random() < Math.min(.45, .1 + wave * .05) ? 'runner' : 'walker'); if (led) toSpawn.unshift('boss'); else for (let i = 0; i < Math.floor(wave / 3); i++) toSpawn.splice(rnd(n / 2, n) | 0, 0, 'brute');
   spawnT = 0; say('Đợt ' + wave, led ? 'Kẻ cầm đầu đã tới. Bắn vào lõi đỏ trên ngực, nhảy qua sóng chấn động.' : wave === 1 ? 'Nhắm vào đầu để hạ nhanh hơn. Bắn thùng đỏ để gây nổ.' : wave === 2 ? 'Có những con biết chạy.' : wave % 3 === 0 ? 'Có thứ gì đó to lớn đang tới.' : 'Chúng đông hơn rồi.'); sfx.wave(); hud();
@@ -177,7 +184,7 @@ function damage(z, d, dx, dz, head) {
   if (!z.alive) return; z.hp -= d; z.flinch = z.type === 'brute' ? .25 : 1; if (z.type === 'boss') boss.hud(); if (z.type !== 'brute' && z.type !== 'boss') z.stun = Math.max(z.stun, head ? .3 : .13); sfx.hit(head); mark(head ? '#ffab4a' : '#fff');
   if (M.cold && z.type !== 'boss') { if (!(z.slow > 0)) for (let i = 0; i < 5; i++) fx.soft.add(z.pos.x + rnd(-.3, .3), rnd(.5, 1.6) * z.scale, z.pos.z + rnd(-.3, .3), rnd(-.3, .3), rnd(.1, .5), rnd(-.3, .3), .8, .15, .6, .45, .62, .75, .3, 0, 1); z.slow = 2; }
   if (z.hp > 0) return;
-  const big = z.type === 'boss'; if (big) { boss.clear(); boss.light.intensity = 90; head = false; sfx.slam(.5); shake = 1; say('Đã hạ kẻ cầm đầu', `+${z.T.score.toLocaleString('vi-VN')} điểm. Phố vẫn chưa yên đâu.`); }
+  const big = z.type === 'boss'; if (big) { boss.clear(); boss.light.intensity = 90; head = false; sfx.slam(.5); shake = 1; say('Đã hạ kẻ cầm đầu', `+${z.T.score.toLocaleString('vi-VN')} điểm. Vẫn chưa yên đâu.`); }
   z.die(dx, dz, head && z.type !== 'brute'); kills++; sfx.voice('die', z.type, head ? .2 : .5 * clamp(1.1 - Math.hypot(z.pos.x - P.pos.x, z.pos.z - P.pos.z) / 34, .15, 1), pan(z)); if (M.leech && state === 'play') P.hp = Math.min(M.max, P.hp + M.leech); if (head && M.burst) burst(z); if (head) { heads++; fx.blood(z.headPos(V(0, 0, 0)), dx, .8, dz, 30, 1.4); } const pts = z.T.score * (head ? 2 : 1); score += pts; mark('#ff4a30'); feed(`+${pts}${head ? '  Trúng đầu' : ''}`, head); setTimeout(() => fx.decal(z.pos.x + dx * .9, z.pos.z + dz * .9, rnd(1.4, 2.3) * z.scale), 500);
   const r = Math.random(); if (z.type === 'brute' || big) { if (big) { drop('ammo', z.pos.x - 1, z.pos.z + .5); drop('med', z.pos.x, z.pos.z - 1); } drop('ammo', z.pos.x, z.pos.z); drop('med', z.pos.x + 1, z.pos.z); } else if (r < .13 * M.loot) drop('ammo', z.pos.x, z.pos.z); else if (r < .19 * M.loot) drop('med', z.pos.x, z.pos.z); hud();
 }
@@ -195,15 +202,15 @@ function harm(d, x, z) {
   if (state !== 'play' || P.since < LV.grace || P.since < 0) return; d *= LV.dmg; P.hp = Math.max(0, P.hp - d); P.since = 0; hurt = Math.min(1, hurt + .3 + d / 60); shake = Math.max(shake, .5); sfx.hurt(); const a = Math.atan2(x - P.pos.x, z - P.pos.z) - P.yaw; $('dir').style.transform = `rotate(${(Math.PI - a)}rad)`; $('dir').life = 1; if (P.hp <= 0 && ups.save) { ups.save--; P.hp = M.max / 2; P.since = -2.5; for (const z of zs) if (z.alive && z.type !== 'boss' && Math.hypot(z.pos.x - P.pos.x, z.pos.z - P.pos.z) < 6) { z.stun = 2; z.atk = 0; } say('Đứng dậy!', 'Mạng thứ hai đã dùng.'); sfx.slam(.6); } hud(); if (P.hp <= 0) over();
 }
 function over() {
-  state = 'over'; trigger = false; sfx.over(); const rec = score > best; if (rec) { best = score; store.set('best', best); } setTimeout(() => { if (state !== 'over') return; document.exitPointerLock?.(); body.classList.remove('play'); $('title').textContent = 'Bạn đã gục ngã'; $('info').textContent = `Trụ được tới đợt ${wave}, hạ ${kills} zombie, ${heads} con trúng đầu. Điểm ${score.toLocaleString('vi-VN')}. ${rec ? 'Kỷ lục mới!' : 'Kỷ lục ' + best.toLocaleString('vi-VN') + '.'}${owned()}`; $('go').textContent = 'Chơi lại'; $('go').focus(); }, 1900);
+  state = 'over'; trigger = false; sfx.over(); const rec = score > best; if (rec) { best = score; store.set(MAPS[map].best, best); } setTimeout(() => { if (state !== 'over') return; document.exitPointerLock?.(); body.classList.remove('play'); $('title').textContent = 'Bạn đã gục ngã'; $('info').textContent = `Trụ được tới đợt ${wave}, hạ ${kills} zombie, ${heads} con trúng đầu. Điểm ${score.toLocaleString('vi-VN')}. ${rec ? 'Kỷ lục mới!' : 'Kỷ lục ' + best.toLocaleString('vi-VN') + '.'}${owned()}`; $('go').textContent = 'Chơi lại'; $('maps').hidden = false; $('go').focus(); }, 1900);
 }
 
 // ---------- input
 async function lock(retry = true) { try { const p = R.domElement.requestPointerLock?.(); if (p) await p; } catch { if (retry) setTimeout(() => state === 'play' && !locked && lock(false), 1300); else free = true; } }
 document.addEventListener('pointerlockerror', () => { if (!locked) free = true; });
 document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === R.domElement; if (locked && state !== 'play') return document.exitPointerLock(); if (locked) { free = false; edge = [0, 0]; } if (was && !locked && state === 'play') pause(); });
-function pause() { if (state !== 'play') return; state = 'pause'; trigger = aiming = false; for (const k in keys) keys[k] = false; body.classList.remove('play'); $('title').textContent = 'Tạm dừng'; $('info').textContent = `Đợt ${wave}, ${score.toLocaleString('vi-VN')} điểm.${owned()}`; $('go').textContent = 'Chơi tiếp'; audio.pause(true); document.exitPointerLock?.(); }
-function begin() { audio.start(); audio.volume(+$('vol').value); if (state !== 'pause') reset(); state = 'play'; body.classList.add('play'); $('go').blur(); audio.pause(false); lock(); hud(); }
+function pause() { if (state !== 'play') return; state = 'pause'; $('maps').hidden = true; trigger = aiming = false; for (const k in keys) keys[k] = false; body.classList.remove('play'); $('title').textContent = 'Tạm dừng'; $('info').textContent = `Đợt ${wave}, ${score.toLocaleString('vi-VN')} điểm.${owned()}`; $('go').textContent = 'Chơi tiếp'; audio.pause(true); document.exitPointerLock?.(); }
+function begin() { if (choosing) return; audio.start(); audio.volume(+$('vol').value); if (state !== 'pause') reset(); state = 'play'; body.classList.add('play'); $('go').blur(); audio.pause(false); lock(); hud(); }
 $('go').onclick = begin;
 addEventListener('keydown', e => { if (state === 'pick') { if (e.repeat) return; if (/^(Digit|Numpad)[123]$/.test(e.code)) choose(+e.code.slice(-1) - 1); else keys[e.code] = true; return; } if (state !== 'play') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = true; if (e.code === 'KeyR') reload(); else if (/^Digit[123]$/.test(e.code)) swap(+e.code[5] - 1); else if (e.code === 'KeyF') { torchOn = !torchOn; sfx.torch(); } else if (e.code === 'KeyP' || e.code === 'Escape') pause(); });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { if (state === 'play') pause(); else if (state === 'pick') for (const k in keys) keys[k] = false; });
@@ -221,7 +228,7 @@ let time = 0, flowT = 0;
 const dirO = { x: 0, z: 0 };
 function player(dt) {
   const fx_ = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), fz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0), l = Math.hypot(fx_, fz) || 1, run = (keys.ShiftLeft || keys.ShiftRight) && fz < 0 && !aiming && reloadT <= 0, v = (run ? 6.6 : aiming ? 2.4 : 4.3) * M.speed, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
-  P.vel.x = damp(P.vel.x, (fx_ * c + fz * s) / l * v, 11, dt); P.vel.z = damp(P.vel.z, (fz * c - fx_ * s) / l * v, 11, dt); P.pos.x = clamp(P.pos.x + P.vel.x * dt, -LIMIT, LIMIT); P.pos.z = clamp(P.pos.z + P.vel.z * dt, -LIMIT, LIMIT); push(P.pos, .4);
+  P.vel.x = damp(P.vel.x, (fx_ * c + fz * s) / l * v, 11, dt); P.vel.z = damp(P.vel.z, (fz * c - fx_ * s) / l * v, 11, dt); { const L = world.limit; P.pos.x = clamp(P.pos.x + P.vel.x * dt, L[0], L[1]); P.pos.z = clamp(P.pos.z + P.vel.z * dt, L[2], L[3]); } push(P.pos, .4);
   if (keys.Space && P.y === 0) P.vy = 4.6; P.vy -= 13 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (!P.y) P.vy = Math.max(0, P.vy);
   const sp = Math.hypot(P.vel.x, P.vel.z); if (!P.y) { P.bob += sp * dt * 1.75; stepD += sp * dt; if (stepD > (run ? 2.5 : 1.9)) { stepD = 0; sfx.step(run); } }
   if (free || !locked) { P.yaw -= edge[0] * 2.6 * dt * sens; P.pitch = clamp(P.pitch - edge[1] * 1.6 * dt * sens, -1.45, 1.45); }
@@ -250,7 +257,7 @@ function horde(dt) {
   for (const b of world.barrels) if (b.fuse > 0 && (b.fuse -= dt) <= 0) explode(b);
   if (state !== 'play') return;
   if (toSpawn.length) { if ((spawnT -= dt) < 0 && live.length < Math.min(9 + wave * 2, 24)) { spawnT = Math.max(.35, 1.5 - wave * .12); spawn(toSpawn.shift()); } }
-  else if (!live.length) { if (rest <= 0) { rest = wave ? 7 : 1.2; if (wave) { owed = true; score += wave * 100; sfx.clear(); say('Đã dọn sạch', `+${wave * 100} điểm. Đạn và túi cứu thương ở giữa ngã tư.`); drop('ammo', -1.5, 4); drop('ammo', -.5, 4); drop('med', .5, 4); hud(); } } else { rest -= dt; if (owed && rest < 5.4) openCards(); else if (rest <= 0) nextWave(); } }
+  else if (!live.length) { if (rest <= 0) { rest = wave ? 7 : 1.2; if (wave) { owed = true; score += wave * 100; sfx.clear(); say('Đã dọn sạch', `+${wave * 100} điểm. Đạn và túi cứu thương ở ${MAPS[map].mid}.`); drop('ammo', -1.5, 4); drop('ammo', -.5, 4); drop('med', .5, 4); hud(); } } else { rest -= dt; if (owed && rest < 5.4) openCards(); else if (rest <= 0) nextWave(); } }
 }
 const pan = z => { const dx = z.pos.x - P.pos.x, dz = z.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; return [(dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / d, -(dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw)) / d, d]; }; // [to the right, ahead, metres]
 let sprint = 0, drumT = 0;
@@ -269,13 +276,13 @@ function view(dt, running) {
   audio.scene(pan({ pos: world.firePos }), state === 'play' && !!boss.z?.seen, boss.z?.phase > 1); if (!audio.hasMusic && state === 'play' && boss.z?.seen && (drumT -= dt) < 0) { drumT = boss.z.phase > 1 ? .42 : .62; sfx.drum(); }
   if (state === 'play' && P.hp < M.max * .35 && (beatT -= dt) < 0) { beatT = .95; sfx.beat(); }
 }
-let slow = 0, menuT = 0;
+let slow = 0, menuT = 0, hornT = 9;
 function tick(raw) {
   const dt = Math.min(.05, raw);
   if (state !== 'pause' && state !== 'pick') {
     time += dt;
     if (state === 'menu') { menuT += dt; const a = calm ? .5 : .5 + Math.sin(menuT * .12) * .25; P.pos.set(0, 0, 0); cam.position.set(Math.sin(a) * 5 - 1.5, 1.5, 9); cam.rotation.set(.04, a * .55, 0); horde(dt); } else { const run = state === 'play' ? player(dt) : false; horde(dt); view(dt, run); }
-    world.update(time, dt, cam.position, calm, state === 'play' ? sfx.thunder : null); fx.fire(world.firePos, dt); fx.update(dt, cam.position);
+    world.update(time, dt, cam.position, calm, state === 'play' ? sfx.thunder : null); if (world.horn && state === 'play' && (hornT -= dt) < 0) { hornT = rnd(35, 70); sfx.horn(); } fx.fire(world.firePos, dt); fx.update(dt, cam.position);
   }
   grade.uniforms.t.value = calm ? 0 : time; grade.uniforms.hurt.value = hurt; grade.uniforms.low.value = state === 'menu' ? 0 : clamp(1 - P.hp / (M.max * .35), 0, 1); if (!window.__noRender) comp.render(dt); else scene.updateMatrixWorld();
 }
@@ -286,10 +293,20 @@ function loop(now) {
 }
 setQuality(+$('q').value || 0); rig.visible = false;
 const showRig = () => { rig.visible = state !== 'menu'; }; $('go').addEventListener('click', showRig);
-flow(); for (const [t, x, z] of [['walker', 1.6, 2.2], ['walker', -1.2, -1], ['runner', 3.6, -1.5], ['walker', 5.5, -5], ['walker', -3, -7], ['brute', 1, -9]]) { const q = new Zombie(t, x, z); q.speed = 0; q.root.rotation.y = rnd(-.2, .3); scene.add(q.root); zs.push(q); }
-warm(R); await Promise.all([R.compileAsync(scene, cam), audio.ready]); $('go').disabled = false; $('go').textContent = 'Vào trận'; if (best) $('info').textContent += ` Kỷ lục của bạn: ${best.toLocaleString('vi-VN')} điểm.`;
+function menu() { // some of them wait behind the menu
+  for (const z of zs) scene.remove(z.root); for (const it of items) scene.remove(it.g); boss.clear(); zs = []; items = []; toSpawn = []; P.pos.set(0, 0, 0); barrelsBack(); flow();
+  for (const [t, x, z] of [['walker', 1.6, 2.2], ['walker', -1.2, -1], ['runner', 3.6, -1.5], ['walker', 5.5, -5], ['walker', -3, -7], ['brute', 1, -9]]) { const q = new Zombie(t, x, z); q.speed = 0; q.root.rotation.y = rnd(-.2, .3); scene.add(q.root); zs.push(q); }
+  $('info').textContent = MAPS[map].info + ' Cứ năm đợt, kẻ cầm đầu lại xuất hiện. Dọn sạch mỗi đợt, bạn được chọn một nâng cấp.' + (best ? ` Kỷ lục của bạn ở đây: ${best.toLocaleString('vi-VN')} điểm.` : ''); $('title').textContent = 'Phố đêm zombie'; for (const e of $('maps').children) e.setAttribute('aria-pressed', e.value === map);
+}
+let choosing = false; const settle = () => new Promise(r => setTimeout(r, 40));
+async function chooseMap(k) {
+  if (choosing || k === map || !MAPS[k] || state === 'play' || state === 'pause' || state === 'pick') return; choosing = true; $('go').disabled = true; $('go').textContent = 'Đang dựng bản đồ…'; await settle(); // let the button repaint first
+  try { useMap(k); store.set('map', k); best = store.get(MAPS[k].best, 0); state = 'menu'; rig.visible = false; hurt = shake = 0; P.hp = M.max; setQuality(quality); menu(); await R.compileAsync(scene, cam); } finally { choosing = false; $('go').disabled = false; $('go').textContent = 'Vào trận'; }
+}
+for (const e of $('maps').children) e.onclick = () => chooseMap(e.value);
+menu(); warm(R); await Promise.all([R.compileAsync(scene, cam), audio.ready]); $('go').disabled = false; $('go').textContent = 'Vào trận';
 // Start the wave again after a new version of the page loads
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ wave: state === 'play' || state === 'pause' || state === 'pick' ? wave : 0, score, kills, heads, ups }));
 const resume = d => { if (d?.wave > 0) { reset(); wave = d.wave - 1; score = d.score; kills = d.kills; heads = d.heads; for (const k in d.ups || {}) if (UPS[k]) ups[k] = d.ups[k]; tune(); P.hp = M.max; for (const g of guns) g.ammo = g.mag; state = 'pause'; rig.visible = true; $('title').textContent = 'Tạm dừng'; $('go').textContent = 'Chơi tiếp'; } }; hot?.ready ? hot.ready(resume) : resume(hot?.data);
 requestAnimationFrame(loop);
-window.game = { P, tick, get s() { return { state, wave, score, kills, zs, gun, best, toSpawn, items, free, locked, ups, cards, M }; }, take, choose, openCards, guns, spawn, nextWave, shoot, keys, set aim(v) { aiming = v; }, set hp(v) { P.hp = v; }, trace, world, R, boss, audio, sfx, pan };
+window.game = { P, tick, get s() { return { state, wave, score, kills, zs, gun, best, toSpawn, items, free, locked, ups, cards, M }; }, take, choose, openCards, chooseMap, guns, spawn, nextWave, shoot, keys, set aim(v) { aiming = v; }, set hp(v) { P.hp = v; }, trace, get world() { return world; }, get map() { return map; }, R, boss, audio, sfx, pan };

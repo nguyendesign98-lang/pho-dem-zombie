@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Phố đêm zombie</title>
-<meta name="claude:search" content="Game bắn súng góc nhìn thứ nhất 3D chạy trên trình duyệt máy tính. Người chơi cầm súng trường, shotgun và súng ngắn chống lại từng đợt zombie ở một ngã tư phố Việt Nam ban đêm dưới mưa, có biển neon và xe cháy. Zombie survival FPS, wave shooter, browser game.">
+<meta name="claude:search" content="Game bắn súng góc nhìn thứ nhất 3D chạy trên trình duyệt máy tính. Người chơi cầm súng trường, shotgun và súng ngắn chống lại từng đợt zombie dưới mưa đêm, trên hai bản đồ: ngã tư phố Việt Nam có biển neon, và bến cảng đầy container. Zombie survival FPS, wave shooter, browser game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Be+Vietnam+Pro:wght@400;600;800&display=swap">
 <style>
@@ -40,6 +40,7 @@ p{margin:0 0 18px}
 button{font:800 18px "Be Vietnam Pro","Segoe UI",sans-serif;min-height:52px;padding:0 30px;border:0;border-radius:3px;background:var(--red);color:#fff;cursor:pointer}
 button:hover{background:#f4432f}button:disabled{background:#4a4744;cursor:wait}
 :focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+#maps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}#maps[hidden]{display:none}#maps button{font-size:16px;min-height:48px;padding:0 12px;background:#1b2224;border:2px solid #57605f}#maps button:hover{background:#263034}#maps button[aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font-size:14px;margin:22px 0}dt{font-weight:800}dd{margin:0;color:var(--dim)}
 #set{display:grid;gap:4px;font-size:14px}#set label{display:grid;grid-template-columns:108px 1fr;align-items:center;gap:12px;min-height:40px}
 input[type=range]{width:100%;accent-color:var(--red);height:32px}select{font:600 16px "Be Vietnam Pro",sans-serif;min-height:40px;background:#1b2224;color:var(--ink);border:1px solid #57605f;border-radius:3px;padding:0 8px}
@@ -75,7 +76,8 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px}select{font:600
   <h1 id="title">Phố đêm zombie</h1>
   <p id="info">Ngã tư đã thất thủ. Zombie kéo ra từ cả bốn con phố, đợt sau đông hơn đợt trước. Cứ năm đợt, kẻ cầm đầu lại xuất hiện. Dọn sạch mỗi đợt, bạn được chọn một nâng cấp.</p>
   <p id="touch" hidden>Game cần bàn phím và chuột. Hãy mở trang này trên máy tính.</p>
-  <button id="go" disabled>Đang dựng khu phố…</button>
+  <div id="maps" role="group" aria-label="Bản đồ"><button type="button" value="pho">Phố đêm</button><button type="button" value="cang">Bến cảng</button></div>
+  <button id="go" disabled>Đang dựng bản đồ…</button>
   <dl><dt>W A S D</dt><dd>Di chuyển, giữ Shift để chạy, Space để nhảy</dd><dt>Chuột</dt><dd>Trái để bắn, giữ phải để ngắm</dd><dt>R</dt><dd>Thay đạn</dd><dt>1 2 3</dt><dd>Đổi súng (hoặc lăn chuột), chọn nâng cấp</dd><dt>F</dt><dd>Bật, tắt đèn pin</dd><dt>Esc hoặc P</dt><dd>Tạm dừng</dd></dl>
   <div id="set"><label for="lv">Độ khó <select id="lv"><option value="0">Dễ</option><option value="1">Vừa</option><option value="2">Khó</option></select></label><label for="sens">Độ nhạy chuột <input id="sens" type="range" min=".2" max="3" step=".05" value="1"></label><label for="vol">Âm lượng <input id="vol" type="range" min="0" max="1" step=".02" value=".8"></label><label for="q">Đồ họa <select id="q"><option value="2">Cao</option><option value="1">Vừa</option><option value="0">Nhẹ, cho máy yếu</option></select></label></div>
 </div></div>
